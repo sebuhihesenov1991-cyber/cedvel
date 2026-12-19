@@ -3,7 +3,7 @@
  * Fayl hər açılışda yenidən yoxlanılır (imza + kateqoriya + açar), köhnə nəşr qəbul edilmir. */
 (function () {
   'use strict';
-  const APP_BUILD = '4.21.283';   // tətbiqin versiyası (Ayarlar → Haqqında)
+  const APP_BUILD = '4.21.285';   // tətbiqin versiyası (Ayarlar → Haqqında)
   const CFG = window.SHM_APP_CONFIG || null, S = window.SHMC;
   const ROLE = CFG && CFG.role;
   const STD_DAYS = ['Bazar ertəsi', 'Çərşənbə axşamı', 'Çərşənbə', 'Cümə axşamı', 'Cümə', 'Şənbə'];
@@ -357,7 +357,7 @@
   const standalone = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
   const isIOS = () => /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   // quraşdırma təklifi gələndə yalnız banner yenilənir (açıq seçim siyahısı və ya yazılan mətn pozulmasın)
-  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); app.installEvt = e; const slot = document.getElementById('installSlot'); if (slot) slot.innerHTML = installBanner(); });
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); app.installEvt = e; const slot = document.getElementById('installSlot'); if (slot) slot.innerHTML = installBanner(); if (app.tab === 'settings') render(); });
   window.addEventListener('appinstalled', () => { app.installEvt = null; toast('✓ Tətbiq quraşdırıldı.'); render(); });
   async function doInstall() { const e = app.installEvt; if (!e) return; app.installEvt = null; try { e.prompt(); await e.userChoice; } catch (_) {} render(); }
   function installBanner() {
@@ -368,12 +368,27 @@
   }
 
   // ---------- ayarlar ----------
+  // Ayarlar → "Tətbiqi telefona quraşdır": hər kateqoriyada; brauzerə görə düymə və ya qısa təlimat
+  const isSamsung = () => /SamsungBrowser/i.test(navigator.userAgent);
+  const isIOSNonSafari = () => isIOS() && /CriOS|FxiOS|EdgiOS|OPiOS|YaBrowser/i.test(navigator.userAgent);
+  function installSection() {
+    if (!CFG || !CFG.dataUrl) return '';
+    let body;
+    if (standalone()) body = '<p class="ok-line">✓ Tətbiq bu cihazda quraşdırılıb və hazırda quraşdırılmış tətbiq kimi açıqdır.</p>';
+    else if (app.installEvt) body = '<p>Bir toxunuşla quraşdırın: ana ekranda ikon yaranacaq, tətbiq ayrıca pəncərədə və internetsiz də açılacaq.</p><button class="btn" data-install>Tətbiqi quraşdır</button>';
+    else if (isIOSNonSafari()) body = '<p>iPhone-da tətbiqi yalnız <b>Safari</b> brauzerindən quraşdırmaq olur. Bu səhifəni Safari-də açın (QR kodu kamera ilə oxudun), sonra aşağıdakı təlimatı izləyin.</p>';
+    else if (isIOS()) body = '<ol class="steps"><li>Aşağıdakı <b>Paylaş</b> düyməsinə <span class="ios-share">⎙</span> basın.</li><li><b>“Əsas ekrana əlavə et”</b> (Add to Home Screen) seçin.</li><li><b>Əlavə et</b> basın.</li></ol><p class="muted">Sonra tətbiqi ana ekrandakı ikonla açın və seçiminizi (qrup/müəllim) bir dəfə yenidən edin.</p>';
+    else if (isSamsung()) body = '<ol class="steps"><li>Aşağıda menyu düyməsinə <b>≡</b> basın.</li><li><b>“Səhifəni əlavə et”</b> → <b>“Əsas ekran”</b> (Add page to → Home screen) seçin.</li><li><b>Əlavə et</b> basın.</li></ol>';
+    else body = '<ol class="steps"><li>Brauzerin menyusuna <b>⋮</b> basın.</li><li><b>“Tətbiqi quraşdır”</b> və ya <b>“Əsas ekrana əlavə et”</b> seçin.</li><li><b>Quraşdır</b> basın.</li></ol><p class="muted">Düymə görünmürsə, səhifəni Chrome brauzerində açın.</p>';
+    return `<div class="card install-card"><h2>Tətbiqi telefona quraşdır</h2>${body}
+      <p class="muted">Quraşdırılmış tətbiq hər açılışda yeni cədvəli və tətbiqin yeni versiyasını özü yoxlayır — QR kodu yenidən oxutmaq lazım deyil.</p></div>`;
+  }
   function renderSettings() {
     const p = app.prefs, st = store.get('state', {});
     const mine = ROLE === 'student' ? `<p>Qrup: <b>${esc(p.group || '—')}</b>${p.subgroup ? `, ${p.subgroup}-ci yarımqrup` : ''}</p><button class="btn secondary" data-reset="group">Qrupu dəyiş</button> <button class="btn secondary" data-reset="subgroup">Yarımqrupu dəyiş</button>`
       : ROLE === 'teacher' ? `<p>Müəllim: <b>${esc(p.teacher || '—')}</b></p><button class="btn secondary" data-reset="teacher">Başqa müəllim seç</button>` : '';
-    return `<div class="card">${mine ? `<h2>Seçimim</h2>${mine}` : ''}
-      <h2>Cədvəl</h2><p>Nəşr №${esc(st.seq ?? '—')} · ${esc(app.data.publishedAt ? new Date(app.data.publishedAt).toLocaleString('az-AZ') : '')}<br>
+    return `${installSection()}<div class="card">${mine ? `<h2>Seçimim</h2>${mine}` : ''}
+      <h2>Cədvəl</h2><p>Nəşr №${esc(st.seq ?? '—')} · ${esc(app.data.publishedAt && !isNaN(new Date(app.data.publishedAt)) ? new Date(app.data.publishedAt).toLocaleString('az-AZ') : '')}<br>
         Dərs cədvəli: ${noLessons() ? 'nəşr olunmayıb' : 'var'} · İmtahan cədvəli: ${EX() ? 'var' : 'nəşr olunmayıb'}<br>
         ${CFG.dataUrl ? `Son yoxlama: ${esc(store.get('lastCheck', '') ? new Date(store.get('lastCheck', '')).toLocaleString('az-AZ') : '—')}` : `Telefona yazılıb: ${esc(st.acceptedAt ? new Date(st.acceptedAt).toLocaleString('az-AZ') : '—')}`}</p>
       ${CFG.dataUrl ? '<button class="btn" data-refresh>Yeniliyi yoxla</button><p class="muted">Tətbiq hər açılanda yeni cədvəli özü yoxlayır. İnternet olmayanda telefondakı son cədvəl göstərilir.</p>'

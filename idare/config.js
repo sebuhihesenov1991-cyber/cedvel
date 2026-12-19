@@ -11,5 +11,5 @@ window.SHM_APP_CONFIG = Object.freeze({
   "institution": "Bakı Biznes Universiteti",
   "label": "İdarəetmə",
   "palette": "purple",
-  "dataUrl": "cedvel.shmc"
+  "dataUrl": "cedvel.json"
 });
