@@ -253,6 +253,20 @@
     const ok = x => (!f.building || x.r.building === f.building) && (!f.minCap || (x.r.capacity || 0) >= f.minCap) && (!f.type || x.r.type === f.type);
     return { free: all.filter(x => !busy.has(x.i) && ok(x)).sort((a, b) => cmp(a.r.name, b.r.name)), busy: all.filter(x => busy.has(x.i) && ok(x)).map(x => ({ ...x, l: busy.get(x.i) })).sort((a, b) => cmp(a.r.name, b.r.name)), total: all.filter(ok).length };
   }
+  // Nəticə hissəsi ayrıca yenilənir: seçim dəyişəndə forma yenidən qurulmur (telefonun açılan siyahısı açıq ikən element itməsin)
+  function freeResults() {
+    const f = app.free, res = freeRooms(f.w, f.d, f.slot, f), s = slotOf(f.slot);
+    return `<div class="free-head"><b>${res.free.length}</b> boş / ${res.total} auditoriya · ${WEEK_LABEL[f.w].toLowerCase()}, ${esc(app.data.days[f.d])}, ${f.slot}-ci saat (${esc(s.start)}–${esc(s.end)})</div>
+      <ul class="rooms">${res.free.map(x => `<li><b>${esc(x.r.name)}</b><span>${esc([x.r.building, x.r.capacity ? x.r.capacity + ' yer' : '', x.r.type].filter(Boolean).join(' · '))}</span></li>`).join('') || '<li class="muted">Şərtlərə uyğun boş auditoriya yoxdur.</li>'}</ul>
+      <button type="button" class="link" data-free-busy>${f.showBusy ? 'Məşğul auditoriyaları gizlət' : `Məşğul auditoriyaları göstər (${res.busy.length})`}</button>
+      ${f.showBusy ? `<ul class="rooms busy">${res.busy.map(x => `<li><b>${esc(x.r.name)}</b><span>${esc(subjName(x.l))} · ${esc(groupNames(x.l).join(', '))} · ${esc(teacherShort(x.l))}</span></li>`).join('')}</ul>` : ''}`;
+  }
+  function readFreeForm() {
+    const v = k => { const el = document.querySelector(`[data-free="${k}"]`); return el ? el.value : undefined; };
+    ['w', 'd', 'slot', 'minCap'].forEach(k => { const x = v(k); if (x !== undefined && x !== '') app.free[k] = Number(x); });
+    ['building', 'type'].forEach(k => { const x = v(k); if (x !== undefined) app.free[k] = x; });
+  }
+  function updateFree() { readFreeForm(); const el = document.getElementById('freeResults'); if (el) el.innerHTML = freeResults(); else render(); }
   function renderFree() {
     if (!app.free) { const td = todayDayIdx(), wi = weekInfo(); app.free = { w: wi ? wi.week : app.week, d: td >= 0 ? td : 0, slot: currentSlot(), building: '', minCap: 0, type: '', showBusy: false }; }
     const f = app.free, rooms = app.data.rooms.filter(r => r.active !== false);
@@ -265,11 +279,8 @@
       <label>Korpus<select data-free="building"><option value="">Hamısı</option>${buildings.map(b => `<option ${f.building === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select></label>
       <label>Ən azı yer<select data-free="minCap">${[0, 15, 25, 30, 40, 50, 75, 100, 150].map(n => `<option value="${n}" ${f.minCap === n ? 'selected' : ''}>${n ? n + '+' : 'Fərqi yoxdur'}</option>`).join('')}</select></label>
       <label>Növ<select data-free="type"><option value="">Hamısı</option>${types.map(t => `<option ${f.type === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label></div>
-      <button type="button" class="btn secondary" data-free-now>İndi</button></div>
-      <div class="free-head"><b>${res.free.length}</b> boş / ${res.total} auditoriya · ${WEEK_LABEL[f.w].toLowerCase()}, ${esc(app.data.days[f.d])}, ${f.slot}-ci saat (${esc(s.start)}–${esc(s.end)})</div>
-      <ul class="rooms">${res.free.map(x => `<li><b>${esc(x.r.name)}</b><span>${esc([x.r.building, x.r.capacity ? x.r.capacity + ' yer' : '', x.r.type].filter(Boolean).join(' · '))}</span></li>`).join('') || '<li class="muted">Şərtlərə uyğun boş auditoriya yoxdur.</li>'}</ul>
-      <button type="button" class="link" data-free-busy>${f.showBusy ? 'Məşğul auditoriyaları gizlət' : `Məşğul auditoriyaları göstər (${res.busy.length})`}</button>
-      ${f.showBusy ? `<ul class="rooms busy">${res.busy.map(x => `<li><b>${esc(x.r.name)}</b><span>${esc(subjName(x.l))} · ${esc(groupNames(x.l).join(', '))} · ${esc(teacherShort(x.l))}</span></li>`).join('')}</ul>` : ''}`;
+      <div class="free-btns"><button type="button" class="btn" data-free-apply>Boş auditoriyaları göstər</button><button type="button" class="btn secondary" data-free-now>İndi</button></div></div>
+      <div id="freeResults" aria-live="polite">${freeResults()}</div>`;
   }
 
   // ---------- İMTAHANLAR ----------
@@ -342,7 +353,8 @@
   // ---------- quraşdırma (telefona proqram kimi) ----------
   const standalone = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
   const isIOS = () => /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); app.installEvt = e; if (app.data || CFG) render(); });
+  // quraşdırma təklifi gələndə yalnız banner yenilənir (açıq seçim siyahısı və ya yazılan mətn pozulmasın)
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); app.installEvt = e; const slot = document.getElementById('installSlot'); if (slot) slot.innerHTML = installBanner(); });
   window.addEventListener('appinstalled', () => { app.installEvt = null; toast('✓ Tətbiq quraşdırıldı.'); render(); });
   async function doInstall() { const e = app.installEvt; if (!e) return; app.installEvt = null; try { e.prompt(); await e.userChoice; } catch (_) {} render(); }
   function installBanner() {
@@ -373,7 +385,7 @@
     if (!app.data) return noData();
     header();
     const html = ROLE === 'student' ? renderStudent() : ROLE === 'teacher' ? renderTeacher() : renderAdmin();
-    $('#main').innerHTML = installBanner() + html;
+    $('#main').innerHTML = `<div id="installSlot">${installBanner()}</div>` + html;
   }
   const savePrefs = () => store.set('prefs', app.prefs);
 
@@ -406,15 +418,17 @@
     if (ds.pickAgroup !== undefined || ds.pickAteacher !== undefined || ds.pickAroom !== undefined) { const kind = ds.pickAgroup !== undefined ? 'group' : ds.pickAteacher !== undefined ? 'teacher' : 'room'; app.adminSel[kind] = ds.pickAgroup ?? ds.pickAteacher ?? ds.pickAroom; return render(); }
     if (ds.adminClear) { app.adminSel[ds.adminClear] = null; return render(); }
     if ('freeNow' in ds) { const td = todayDayIdx(), wi = weekInfo(); Object.assign(app.free, { d: td >= 0 ? td : 0, slot: currentSlot(), w: wi ? wi.week : app.free.w }); if (td < 0) toast('Bu gün bazar günüdür — bazar ertəsi göstərilir.'); return render(); }
-    if ('freeBusy' in ds) { app.free.showBusy = !app.free.showBusy; return render(); }
+    if ('freeBusy' in ds) { app.free.showBusy = !app.free.showBusy; return updateFree(); }
+    if ('freeApply' in ds) { updateFree(); const el = document.getElementById('freeResults'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
   });
   document.addEventListener('change', e => {
     const t = e.target;
     if (t.id === 'filePick' && t.files && t.files[0]) { const f = t.files[0]; if (f.size > 20 * 1024 * 1024) return toast('Fayl çox böyükdür.'); const rd = new FileReader(); rd.onload = () => acceptText(String(rd.result || '')); rd.onerror = () => toast('Fayl oxunmadı.'); rd.readAsText(f, 'utf-8'); return; }
-    if (t.dataset && t.dataset.free) { const k = t.dataset.free; app.free[k] = ['w', 'd', 'slot', 'minCap'].includes(k) ? Number(t.value) : t.value; return render(); }
+    if (t.dataset && t.dataset.free) return updateFree();
   });
   document.addEventListener('input', e => {
     const t = e.target;
+    if (t.dataset && t.dataset.free) return updateFree();
     if (t.dataset && 'examQuery' in t.dataset) { app.examQuery = t.value; clearTimeout(app._qt); app._qt = setTimeout(() => { render(); const i = document.querySelector('[data-exam-query]'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 250); return; }
     if (!t.dataset || !t.dataset.filter) return;
     const q = fold(t.value), list = document.querySelector(`[data-list="${t.dataset.filter}"]`); if (!list) return;
