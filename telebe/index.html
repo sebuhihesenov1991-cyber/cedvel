@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#21112c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="SHM Cədvəl">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="app.css">
+<title>SHM Cədvəl</title>
+</head>
+<body>
+<header class="top">
+  <div class="top-l"><div class="brand" id="brand">SHM Cədvəl</div><div class="sub" id="sub"></div></div>
+  <button class="icon-btn" id="btnUpdate" type="button" aria-label="Cədvəli yenilə">⟳</button>
+</header>
+<nav class="tabs" id="tabs" role="tablist"></nav>
+<main id="main" tabindex="-1"></main>
+<input type="file" id="filePick" accept=".shmc,application/octet-stream,application/json,text/plain,*/*" hidden>
+<div id="sheet" class="sheet" hidden></div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<script src="config.js"></script>
+<script src="shmc.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
