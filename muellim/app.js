@@ -3,6 +3,7 @@
  * Fayl hər açılışda yenidən yoxlanılır (imza + kateqoriya + açar), köhnə nəşr qəbul edilmir. */
 (function () {
   'use strict';
+  const APP_BUILD = '4.21.283';   // tətbiqin versiyası (Ayarlar → Haqqında)
   const CFG = window.SHM_APP_CONFIG || null, S = window.SHMC;
   const ROLE = CFG && CFG.role;
   const STD_DAYS = ['Bazar ertəsi', 'Çərşənbə axşamı', 'Çərşənbə', 'Cümə axşamı', 'Cümə', 'Şənbə'];
@@ -261,25 +262,27 @@
       <button type="button" class="link" data-free-busy>${f.showBusy ? 'Məşğul auditoriyaları gizlət' : `Məşğul auditoriyaları göstər (${res.busy.length})`}</button>
       ${f.showBusy ? `<ul class="rooms busy">${res.busy.map(x => `<li><b>${esc(x.r.name)}</b><span>${esc(subjName(x.l))} · ${esc(groupNames(x.l).join(', '))} · ${esc(teacherShort(x.l))}</span></li>`).join('')}</ul>` : ''}`;
   }
-  function readFreeForm() {
-    const v = k => { const el = document.querySelector(`[data-free="${k}"]`); return el ? el.value : undefined; };
-    ['w', 'd', 'slot', 'minCap'].forEach(k => { const x = v(k); if (x !== undefined && x !== '') app.free[k] = Number(x); });
-    ['building', 'type'].forEach(k => { const x = v(k); if (x !== undefined) app.free[k] = x; });
-  }
-  function updateFree() { readFreeForm(); const el = document.getElementById('freeResults'); if (el) el.innerHTML = freeResults(); else render(); }
   function renderFree() {
     if (!app.free) { const td = todayDayIdx(), wi = weekInfo(); app.free = { w: wi ? wi.week : app.week, d: td >= 0 ? td : 0, slot: currentSlot(), building: '', minCap: 0, type: '', showBusy: false }; }
     const f = app.free, rooms = app.data.rooms.filter(r => r.active !== false);
     const buildings = [...new Set(rooms.map(r => r.building).filter(Boolean))].sort(cmp), types = [...new Set(rooms.map(r => r.type).filter(Boolean))].sort(cmp);
     const res = freeRooms(f.w, f.d, f.slot, f), s = slotOf(f.slot);
+    // Seçimlər düymələrlədir (telefonun açılan siyahısı istifadə olunmur): hər toxunuş dərhal nəticəni dəyişir
+    const chip = (attr, val, on, label, sub) => `<button type="button" class="${on ? 'on' : ''}" ${attr}="${esc(val)}" aria-pressed="${on}">${label}${sub ? `<small>${sub}</small>` : ''}</button>`;
+    const td = todayDayIdx(), caps = [0, 15, 25, 30, 40, 50, 75, 100, 150];
+    const filtersOn = [f.building, f.minCap ? `${f.minCap}+ yer` : '', f.type].filter(Boolean);
+    const sum = freeRooms(f.w, f.d, f.slot, f);
     return `<div class="card free-form">
-      <div class="grid2"><label>Həftə<select data-free="w">${[0, 1].map(w => `<option value="${w}" ${f.w === w ? 'selected' : ''}>${WEEK_LABEL[w]}</option>`).join('')}</select></label>
-      <label>Gün<select data-free="d">${app.data.days.map((d, i) => `<option value="${i}" ${f.d === i ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></label>
-      <label>Dərs saatı<select data-free="slot">${app.data.slots.map(x => `<option value="${x.n}" ${f.slot === x.n ? 'selected' : ''}>${x.n}. ${esc(x.start)}–${esc(x.end)}</option>`).join('')}</select></label>
-      <label>Korpus<select data-free="building"><option value="">Hamısı</option>${buildings.map(b => `<option ${f.building === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select></label>
-      <label>Ən azı yer<select data-free="minCap">${[0, 15, 25, 30, 40, 50, 75, 100, 150].map(n => `<option value="${n}" ${f.minCap === n ? 'selected' : ''}>${n ? n + '+' : 'Fərqi yoxdur'}</option>`).join('')}</select></label>
-      <label>Növ<select data-free="type"><option value="">Hamısı</option>${types.map(t => `<option ${f.type === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label></div>
-      <div class="free-btns"><button type="button" class="btn" data-free-apply>Boş auditoriyaları göstər</button><button type="button" class="btn secondary" data-free-now>İndi</button></div></div>
+      <div class="free-sum" aria-live="polite"><b>${sum.free.length}</b> boş auditoriya · ${esc(WEEK_LABEL[f.w].toLowerCase())}, ${esc(app.data.days[f.d])}, ${f.slot}-ci saat</div>
+      <div class="fl">Həftə</div><div class="seg" role="group" aria-label="Həftə">${[0, 1].map(w => chip('data-fw', w, f.w === w, WEEK_LABEL[w])).join('')}</div>
+      <div class="fl">Gün</div><div class="days" role="group" aria-label="Gün">${app.data.days.map((d, i) => `<button type="button" class="${f.d === i ? 'on' : ''} ${td === i ? 'today' : ''}" data-fday="${i}" aria-pressed="${f.d === i}" aria-label="${esc(d)}">${esc(SHORT_DAY[d] || d.slice(0, 3))}</button>`).join('')}</div>
+      <div class="fl">Dərs saatı</div><div class="slotchips" role="group" aria-label="Dərs saatı">${app.data.slots.map(x => chip('data-fslot', x.n, f.slot === x.n, `<b>${x.n}</b>`, esc(x.start))).join('')}</div>
+      <details class="ffilter" ${filtersOn.length ? 'open' : ''}><summary>Filtrlər${filtersOn.length ? `: ${esc(filtersOn.join(', '))}` : ' (korpus, tutum, növ)'}</summary>
+        ${buildings.length > 1 ? `<div class="fl">Korpus</div><div class="chips">${chip('data-fbuild', '', !f.building, 'Hamısı')}${buildings.map(x => chip('data-fbuild', x, f.building === x, esc(x))).join('')}</div>` : ''}
+        <div class="fl">Ən azı yer</div><div class="chips">${caps.map(n => chip('data-fcap', n, f.minCap === n, n ? `${n}+` : 'Fərqi yoxdur')).join('')}</div>
+        ${types.length ? `<div class="fl">Növ</div><div class="chips">${chip('data-ftype', '', !f.type, 'Hamısı')}${types.map(x => chip('data-ftype', x, f.type === x, esc(x))).join('')}</div>` : ''}
+      </details>
+      <div class="free-btns"><button type="button" class="btn secondary" data-free-now>İndi</button></div></div>
       <div id="freeResults" aria-live="polite">${freeResults()}</div>`;
   }
 
@@ -375,7 +378,7 @@
         ${CFG.dataUrl ? `Son yoxlama: ${esc(store.get('lastCheck', '') ? new Date(store.get('lastCheck', '')).toLocaleString('az-AZ') : '—')}` : `Telefona yazılıb: ${esc(st.acceptedAt ? new Date(st.acceptedAt).toLocaleString('az-AZ') : '—')}`}</p>
       ${CFG.dataUrl ? '<button class="btn" data-refresh>Yeniliyi yoxla</button><p class="muted">Tətbiq hər açılanda yeni cədvəli özü yoxlayır. İnternet olmayanda telefondakı son cədvəl göstərilir.</p>'
         : '<button class="btn" data-pick>Yeni faylı seç</button><p class="muted">Yeni cədvəl göndəriləndə faylı açmaq kifayətdir. Tətbiq faylın imzasını yoxlayır; dəyişdirilmiş, köhnə və ya başqa kateqoriyanın faylı qəbul edilmir. İnternet tələb olunmur.</p>'}
-      <h2>Haqqında</h2><p class="muted">SHM ${esc(CFG.label)} · ${esc(CFG.institution || '')}<br>Açar: ${esc(CFG.keyId)}</p></div>`;
+      <h2>Haqqında</h2><p class="muted">Tətbiqin versiyası: ${APP_BUILD}<br>SHM ${esc(CFG.label)} · ${esc(CFG.institution || '')}<br>Açar: ${esc(CFG.keyId)}</p></div>`;
   }
 
   // ---------- render ----------
@@ -418,17 +421,21 @@
     if (ds.pickAgroup !== undefined || ds.pickAteacher !== undefined || ds.pickAroom !== undefined) { const kind = ds.pickAgroup !== undefined ? 'group' : ds.pickAteacher !== undefined ? 'teacher' : 'room'; app.adminSel[kind] = ds.pickAgroup ?? ds.pickAteacher ?? ds.pickAroom; return render(); }
     if (ds.adminClear) { app.adminSel[ds.adminClear] = null; return render(); }
     if ('freeNow' in ds) { const td = todayDayIdx(), wi = weekInfo(); Object.assign(app.free, { d: td >= 0 ? td : 0, slot: currentSlot(), w: wi ? wi.week : app.free.w }); if (td < 0) toast('Bu gün bazar günüdür — bazar ertəsi göstərilir.'); return render(); }
-    if ('freeBusy' in ds) { app.free.showBusy = !app.free.showBusy; return updateFree(); }
-    if ('freeApply' in ds) { updateFree(); const el = document.getElementById('freeResults'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
+    if ('freeBusy' in ds) { app.free.showBusy = !app.free.showBusy; const el = document.getElementById('freeResults'); if (el) el.innerHTML = freeResults(); return; }
+    const setFree = (k, v) => { app.free[k] = v; render(); const el = document.getElementById('freeResults'); if (el && k === 'slot' && el.getBoundingClientRect().top > innerHeight) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+    if (ds.fw !== undefined) return setFree('w', Number(ds.fw));
+    if (ds.fday !== undefined) return setFree('d', Number(ds.fday));
+    if (ds.fslot !== undefined) return setFree('slot', Number(ds.fslot));
+    if (ds.fbuild !== undefined) return setFree('building', ds.fbuild);
+    if (ds.fcap !== undefined) return setFree('minCap', Number(ds.fcap));
+    if (ds.ftype !== undefined) return setFree('type', ds.ftype);
   });
   document.addEventListener('change', e => {
     const t = e.target;
     if (t.id === 'filePick' && t.files && t.files[0]) { const f = t.files[0]; if (f.size > 20 * 1024 * 1024) return toast('Fayl çox böyükdür.'); const rd = new FileReader(); rd.onload = () => acceptText(String(rd.result || '')); rd.onerror = () => toast('Fayl oxunmadı.'); rd.readAsText(f, 'utf-8'); return; }
-    if (t.dataset && t.dataset.free) return updateFree();
   });
   document.addEventListener('input', e => {
     const t = e.target;
-    if (t.dataset && t.dataset.free) return updateFree();
     if (t.dataset && 'examQuery' in t.dataset) { app.examQuery = t.value; clearTimeout(app._qt); app._qt = setTimeout(() => { render(); const i = document.querySelector('[data-exam-query]'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 250); return; }
     if (!t.dataset || !t.dataset.filter) return;
     const q = fold(t.value), list = document.querySelector(`[data-list="${t.dataset.filter}"]`); if (!list) return;

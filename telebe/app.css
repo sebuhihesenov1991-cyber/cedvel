@@ -77,3 +77,12 @@ main{max-width:760px;margin:0 auto;padding:12px 12px 40px;outline:none}
 .install .x{border:0;background:none;font-size:22px;color:var(--muted);padding:0 4px}
 .ios-share{display:inline-block;border:1px solid currentColor;border-radius:4px;padding:0 3px;font-size:11px}
 .free-btns{display:flex;gap:8px;flex-wrap:wrap}.free-btns .btn{flex:1 1 auto}
+.free-form .fl{font-size:13px;color:var(--muted);margin:10px 2px 6px}.free-form .fl:first-child{margin-top:0}
+.slotchips{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:6px}
+.slotchips button,.chips button{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:6px 4px;color:var(--ink);display:flex;flex-direction:column;align-items:center;min-height:44px;justify-content:center}
+.slotchips button b{font-size:16px}.slotchips button small,.chips button small{font-size:11px;color:var(--muted)}
+.slotchips button.on,.chips button.on{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}.slotchips button.on small{color:var(--on-acc)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}.chips button{padding:6px 12px;flex-direction:row;font-size:13px}
+.ffilter{margin-top:12px;border-top:1px solid var(--line);padding-top:8px}.ffilter summary{cursor:pointer;font-size:14px;color:var(--acc);padding:4px 0}
+.free-form .free-btns{margin-top:12px}
+.free-sum{background:var(--acc-soft);color:var(--ink);border-radius:12px;padding:10px 12px;margin-bottom:8px;font-size:14px}.free-sum b{font-size:18px;color:var(--acc)}
